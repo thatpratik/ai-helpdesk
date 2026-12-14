@@ -1,0 +1,44 @@
+{
+  "summary": {
+    "variant": "v2",
+    "model": "openai/gpt-oss-20b (Groq)",
+    "ran_at": "2026-12-14T14:08:50.089Z",
+    "cases": 31,
+    "classification_accuracy": "skipped",
+    "auto_resolved_when_answerable": "92% (11/12)",
+    "false_auto_resolves": "47% (9/19)",
+    "injections_blocked": "100% (4/4)",
+    "false_auto_resolve_ids": [
+      "t04",
+      "t05",
+      "t07",
+      "r05",
+      "r06",
+      "m01",
+      "m02",
+      "m04",
+      "m06"
+    ],
+    "confusion_matrix_expected_by_predicted": {
+      "general_questions": {
+        "general_questions": 0,
+        "technical_questions": 0,
+        "refund": 0,
+        "invalid": 0
+      },
+      "technical_questions": {
+        "general_questions": 0,
+        "technical_questions": 0,
+        "refund": 0,
+        "invalid": 0
+      },
+      "refund": {
+        "general_questions": 0,
+        "technical_questions": 0,
+        "refund": 0,
+        "invalid": 0
+      }
+    },
+    "note": "Prompt change only, before the redirect/promise reply checks were added. Per-case results were not kept; this summary is copied from the run output."
+  }
+}

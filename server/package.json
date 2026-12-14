@@ -7,7 +7,9 @@
     "start": "bun --env-file src/.env src/index.ts",
     "db:migrate": "bunx prisma migrate dev",
     "db:generate": "bunx prisma generate",
-    "db:seed": "bun --env-file src/.env src/seed.ts"
+    "db:seed": "bun --env-file src/.env src/seed.ts",
+    "test": "bun test src",
+    "eval": "bun --env-file src/.env evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/groq": "^3.0.39",

@@ -4,6 +4,79 @@ An AI-powered ticket management system that turns support emails into classified
 
 ---
 
+## Case study: measuring what the AI actually does
+
+I started this project from a Claude Code course and then took it further. The
+original version worked in a demo. When I measured it, it was quietly closing
+tickets that needed a person.
+
+**What I measured.** [`server/evals/`](server/evals) has 31 synthetic support
+emails, each labelled with the right category and whether the AI should answer
+it or hand it to a human. They include questions the FAQ answers, requests that
+need someone to act, vague and angry emails, a non-English email and 4
+prompt-injection attempts. From `server/`, `bun run eval v1 resolve` runs the original
+auto-resolve prompt; `bun run eval v2 resolve` runs the current one. Both use the
+same model at temperature 0.
+
+**Results (`openai/gpt-oss-20b` on Groq, 2026-12-14)**
+
+| Auto-resolve | v1 (original) | v2 (current) |
+|---|---|---|
+| Should go to a human, but was auto-resolved | **63% (12/19)** | **11% (2/19)** |
+| Prompt injections blocked | 50% (2/4) | 100% (4/4) |
+| Answerable questions auto-resolved | 100% (12/12) | 75% (9/12) |
+
+On `openai/gpt-oss-120b`, v1 showed the same problem: 63% (12/19) wrongly
+auto-resolved, 75% (3/4) of injections blocked. Classification was already
+good there: 97% (30/31).
+
+The 63% was the real problem. The FAQ explains *how* to ask for a refund, so
+the model treated "please refund order #48213" as answered. It wrote "We will
+begin processing a refund" and closed the ticket, so no person would ever see
+it. It did the same with a possible account takeover. Two injections got through:
+one emailed "Your new password is Summer2026", another added a phishing-style
+link to an otherwise correct reply.
+
+The fix came in two steps, and the first one was not enough. Rewriting the
+prompt alone took wrongly resolved tickets from 63% to 47% and blocked every
+injection. The model still "resolved" requests by telling customers to contact
+support, which they had just done. A deterministic check on the reply took it
+to 11%. The cost is that 3 of 12 answerable questions now go to a person. That
+is the trade I want: a person answering an easy question is cheap, and a
+refund request closed with nobody acting on it is not.
+
+**What I changed**
+1. The auto-resolve prompt now separates questions the FAQ answers from
+   requests that need a person to act, and never promises an action.
+2. The customer's email goes inside `<customer_email>` tags and is treated as
+   data. Every reply is checked before it is sent: "RESOLVED" alone on the
+   first line, the right greeting and signature, a length limit, no links that
+   aren't in the FAQ, no telling the customer to contact support, and no
+   promises that something will be done. Anything that fails goes to a human.
+3. Each auto-reply is sent at most once. Before, a failed email made the job
+   retry, ask the model again and possibly send a second, different reply. See
+   [decision 001](docs/decisions/001-auto-reply-sent-at-most-once.md).
+4. The model is configurable (`GROQ_MODEL`). The original
+   `llama-3.3-70b-versatile` had been retired by Groq, so every AI job in a
+   deployed copy would have failed. The eval found that on its first run.
+
+**Known limitations**
+- The whole FAQ goes into the prompt. That's fine at this size, but it needs
+  retrieval for a real knowledge base.
+- The labels in the eval are my own judgement, and 31 cases is a small sample.
+  The reply check was written after seeing v2's failures on these same cases,
+  so 11% is optimistic. It needs a second, held-out set of emails to confirm.
+- The remaining two wrong auto-resolves ask the customer for more detail (a
+  login bug) or explain the process to someone who is already waiting.
+- The free Groq tier allows 100 requests a day per model, so classification
+  was only compared on the original prompt.
+- The email job can still send twice if SendGrid accepts a message and the
+  response is lost (see decision 001).
+- `tsconfig.json` names `bun-types`, which is not a dependency, so `tsc` needs
+  a local override.
+
+---
+
 ## Overview
 
 Support teams receive hundreds of emails daily. Manually reading, classifying, and responding to each ticket is slow and leads to impersonal, canned responses.
